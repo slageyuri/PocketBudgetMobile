@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import java.time.LocalDate
 import javax.inject.Inject
 
@@ -57,6 +58,8 @@ class AddExpenseViewModel @Inject constructor(
                     responseMimeType = "application/json"
                     responseSchema = expenseSchema
                     temperature = 0f
+                    // the answer is a tiny JSON object; this stops runaway answers
+                    maxOutputTokens = 256
                 }
             )
     }
@@ -152,7 +155,10 @@ class AddExpenseViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val today = LocalDate.now()
-                val result = generativeModel.generateContent(buildPrompt(text, today))
+                // never wait forever: after 30 s it fails like any other error
+                val result = withTimeout(30_000) {
+                    generativeModel.generateContent(buildPrompt(text, today))
+                }
                 // never trust the model: the validator checks every field
                 val parsed = ParsedExpenseValidator.validate(result.text ?: "", today, currency)
                 if (parsed == null) {
