@@ -17,3 +17,6 @@ data object BudgetsScreenRoute: NavKey
 
 @Serializable
 data object AddExpenseScreenRoute: NavKey
+
+@Serializable
+data class EditExpenseScreenRoute(val expenseId: Long): NavKey

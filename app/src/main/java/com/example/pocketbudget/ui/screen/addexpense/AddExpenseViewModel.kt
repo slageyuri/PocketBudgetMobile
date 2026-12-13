@@ -80,6 +80,9 @@ class AddExpenseViewModel @Inject constructor(
     var aiFilled by mutableStateOf(emptySet<AiField>())
         private set
 
+    private var editing: Expense? = null
+    val isEditing: Boolean get() = editing != null
+
     private var saving by mutableStateOf(false)
     private var currencyTouched = false
 
@@ -87,6 +90,20 @@ class AddExpenseViewModel @Inject constructor(
         viewModelScope.launch {
             val last = savedSettings.first().lastCurrency
             if (!currencyTouched) currency = last
+        }
+    }
+
+    fun load(expenseId: Long) {
+        if (editing != null) return
+        viewModelScope.launch {
+            val expense = expenseDao.getById(expenseId) ?: return@launch
+            editing = expense
+            amountText = formatForInput(expense.amount)
+            currency = expense.currency
+            currencyTouched = true
+            category = expense.category
+            date = expense.date
+            note = expense.note
         }
     }
 
@@ -197,16 +214,30 @@ class AddExpenseViewModel @Inject constructor(
 
         viewModelScope.launch {
             val rates = savedSettings.first().rates
-            expenseDao.insert(
-                Expense(
-                    amount = Money.round(value, currency),
-                    currency = currency,
-                    rateToUsd = rates.rateFor(currency),
-                    category = selectedCategory,
-                    note = note.trim(),
-                    date = date
+            val original = editing
+            if (original != null) {
+                expenseDao.update(
+                    original.copy(
+                        amount = Money.round(value, currency),
+                        currency = currency,
+                        rateToUsd = if (currency == original.currency) original.rateToUsd else rates.rateFor(currency),
+                        category = selectedCategory,
+                        note = note.trim(),
+                        date = date
+                    )
                 )
-            )
+            } else {
+                expenseDao.insert(
+                    Expense(
+                        amount = Money.round(value, currency),
+                        currency = currency,
+                        rateToUsd = rates.rateFor(currency),
+                        category = selectedCategory,
+                        note = note.trim(),
+                        date = date
+                    )
+                )
+            }
             settingsDao.save(savedSettings.first().copy(lastCurrency = currency))
             onSaved()
         }

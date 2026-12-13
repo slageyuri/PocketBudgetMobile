@@ -11,7 +11,8 @@ like *"lunch with Ana 3500 ft yesterday"* into a filled-in form.
 | **Home** | Left this month, custom Canvas pace bar (pace marker = day of month / days in month), safe-to-spend per day, spent this week, status chip (On track / Ahead of pace / Over budget), over-limit warning, 4 most recent expenses |
 | **Add** | Amount (decimal keyboard), currency segmented buttons (remembers the last one), 8 categories in a grid, Today / Yesterday / date picker, note. Save is disabled until amount > 0 and a category is picked. Shows "≈ $X" when the currency differs from the main currency |
 | **Quick log** | Gemini (Firebase AI Logic) parses free text into JSON (structured output); the result is validated and fills the form. Filled fields show "Auto-filled, please check". **The AI never saves** — the user taps Save |
-| **History** | Expenses grouped by day (sticky date headers with day totals), delete with confirmation dialog |
+| **History** | Expenses grouped by day (sticky date headers with day totals), Edit button (or tap a row) to edit it, Delete with confirmation dialog |
+| **Edit** | The Edit button (or tapping a History row) opens the Add form filled with that expense (no quick log). Save updates it; its saved exchange rate is kept unless the currency is changed |
 | **Report** | Vico column chart of this month's spending per category + per-category limit bars (red when over) |
 | **Budgets** | Main currency, monthly budget, optional per-category limits, current rates + Refresh. Debug builds have a "add demo expenses" button |
 
@@ -37,9 +38,9 @@ data/      Expense + Settings (Room entities), ExpenseDAO, SettingsDAO, AppDatab
 network/   FrankfurterAPI (Retrofit interface)
 di/        APIModule, DatabaseModule
 util/      Money (currency conversion + formatting, used by every screen)
-ui/navigation/MainNav.kt   @Serializable routes (HomeScreenRoute, ...)
+ui/navigation/MainNav.kt   @Serializable routes (HomeScreenRoute, ..., EditExpenseScreenRoute(expenseId))
 ui/screen/<screen>/        <Screen>Screen.kt (own Scaffold + TopAppBar) + <Screen>ViewModel.kt (@HiltViewModel)
-           home (+ PaceBar), history, report (+ CategoryChart), budgets, addexpense
+           home (+ PaceBar), history, report (+ CategoryChart), budgets, addexpense (also used to edit)
 ui/components/ExpenseRow.kt  ExpenseRow + CategoryBadge (used by several screens)
 ui/theme/  Color, Theme, Type
 ```
@@ -73,7 +74,7 @@ works on any emulator or device.
 ## Demo script
 1. Budgets → main currency USD, budget 600 → Save. Add 3500 HUF *Eating out* yesterday and €12 *Groceries* today;
    check Home left / pace / safe-per-day against the hand calculation.
-2. Restart the app — data is still there. Delete one expense in History — Home updates.
+2. Restart the app — data is still there. Tap Edit on an expense in History, change the amount, Save — History and Home update. Delete one expense in History — Home updates.
 3. Budgets → Refresh shows today's rate date. Airplane mode → add an expense: cached rates are used, no crash.
 4. Report bars match the History totals per category.
 5. Quick log: "lunch with Ana 3500 ft yesterday" → 3500 / HUF / Eating out / yesterday / "Lunch with Ana";
