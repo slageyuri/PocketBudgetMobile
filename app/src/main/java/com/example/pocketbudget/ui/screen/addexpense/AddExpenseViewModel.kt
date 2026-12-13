@@ -84,6 +84,10 @@ class AddExpenseViewModel @Inject constructor(
     var aiFilled by mutableStateOf(emptySet<AiField>())
         private set
 
+    // set when an existing expense is being edited (null = adding a new one)
+    private var editing: Expense? = null
+    val isEditing: Boolean get() = editing != null
+
     private var saving by mutableStateOf(false)
     private var currencyTouched = false
 
@@ -92,6 +96,21 @@ class AddExpenseViewModel @Inject constructor(
         viewModelScope.launch {
             val last = settingsRepository.settings.first().lastCurrency
             if (!currencyTouched) currency = last
+        }
+    }
+
+    // fills the form with a saved expense; only the first call counts, so a rotation doesn't wipe the user's edits
+    fun load(expenseId: Long) {
+        if (editing != null) return
+        viewModelScope.launch {
+            val expense = expenseDao.getById(expenseId) ?: return@launch
+            editing = expense
+            amountText = formatForInput(expense.amount)
+            currency = expense.currency
+            currencyTouched = true
+            category = expense.category
+            date = expense.date
+            note = expense.note
         }
     }
 
@@ -211,16 +230,31 @@ class AddExpenseViewModel @Inject constructor(
         viewModelScope.launch {
             // today's rate is stored with the expense, so old expenses keep their value
             val rates = settingsRepository.settings.first().rates
-            expenseDao.insert(
-                Expense(
-                    amount = Money.round(value, currency),
-                    currency = currency,
-                    rateToUsd = rates.rateFor(currency),
-                    category = selectedCategory,
-                    note = note.trim(),
-                    date = date
+            val original = editing
+            if (original != null) {
+                // same id, so Room replaces the row; the saved rate is kept unless the currency changed
+                expenseDao.update(
+                    original.copy(
+                        amount = Money.round(value, currency),
+                        currency = currency,
+                        rateToUsd = if (currency == original.currency) original.rateToUsd else rates.rateFor(currency),
+                        category = selectedCategory,
+                        note = note.trim(),
+                        date = date
+                    )
                 )
-            )
+            } else {
+                expenseDao.insert(
+                    Expense(
+                        amount = Money.round(value, currency),
+                        currency = currency,
+                        rateToUsd = rates.rateFor(currency),
+                        category = selectedCategory,
+                        note = note.trim(),
+                        date = date
+                    )
+                )
+            }
             settingsRepository.setLastCurrency(currency)
             onSaved()
         }

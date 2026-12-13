@@ -14,3 +14,9 @@
 .cxx
 local.properties
 .kotlin
+
+# IDE and AI tooling config (per machine)
+.idea/
+.claude/
+.agents/
+skills-lock.json
