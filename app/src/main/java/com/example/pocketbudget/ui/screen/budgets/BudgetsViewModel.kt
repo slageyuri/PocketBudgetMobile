@@ -12,20 +12,21 @@ import com.example.pocketbudget.data.Expense
 import com.example.pocketbudget.data.ExpenseDAO
 import com.example.pocketbudget.data.Rates
 import com.example.pocketbudget.data.Settings
-import com.example.pocketbudget.data.SettingsRepository
+import com.example.pocketbudget.data.SettingsDAO
 import com.example.pocketbudget.network.FrankfurterAPI
 import com.example.pocketbudget.util.Money
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.time.LocalDate
 import javax.inject.Inject
 
-// state of the "Refresh rates" network call
 sealed interface RatesUiState {
     object Init : RatesUiState
     object Loading : RatesUiState
@@ -35,23 +36,21 @@ sealed interface RatesUiState {
 
 @HiltViewModel
 class BudgetsViewModel @Inject constructor(
-    val settingsRepository: SettingsRepository,
+    val settingsDao: SettingsDAO,
     val frankfurterAPI: FrankfurterAPI,
     val expenseDao: ExpenseDAO
 ) : ViewModel() {
+    private val savedSettings: Flow<Settings> = settingsDao.getSettings().map { it ?: Settings() }
 
-    // saved settings (main currency + the rates that are shown)
     val settings: StateFlow<Settings?> =
-        settingsRepository.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        savedSettings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     var ratesUiState: RatesUiState by mutableStateOf(RatesUiState.Init)
 
-    // editable texts, filled from the saved settings
     var budgetText by mutableStateOf("")
         private set
     val limitTexts = mutableStateMapOf<Category, String>()
 
-    // one-time message for the Snackbar ("Saved", ...)
     var message by mutableStateOf<String?>(null)
         private set
 
@@ -70,28 +69,24 @@ class BudgetsViewModel @Inject constructor(
                 if (rates == null) {
                     ratesUiState = RatesUiState.Error("The server sent no rates, using the saved ones")
                 } else {
-                    // cached in DataStore, so the app works offline later
-                    settingsRepository.saveRates(rates)
+                    settingsDao.save(savedSettings.first().copy(rateEur = rates.eur, rateHuf = rates.huf, ratesDate = rates.date))
                     ratesUiState = RatesUiState.Success(rates.date ?: "")
                 }
 
             } catch (e: HttpException) {
-                // connection successful, but returns error code
                 ratesUiState = RatesUiState.Error("Server error: ${e.code()}, using the saved rates")
             } catch (e: Exception) {
-                // no internet, timeout, etc.
                 ratesUiState = RatesUiState.Error("No connection, using the saved rates")
             }
         }
     }
 
     private suspend fun loadForm() {
-        val saved = settingsRepository.settings.first()
+        val saved = savedSettings.first()
         budgetText = if (saved.monthlyBudget > 0) plain(saved.monthlyBudget) else ""
         Category.entries.forEach { c -> limitTexts[c] = saved.limits[c]?.let { plain(it) } ?: "" }
     }
 
-    // 600.0 -> "600"
     private fun plain(value: Double) = value.toBigDecimal().stripTrailingZeros().toPlainString()
 
     private fun isNumberText(text: String) =
@@ -113,18 +108,35 @@ class BudgetsViewModel @Inject constructor(
     }
 
     private suspend fun saveForm() {
-        val main = settingsRepository.settings.first().mainCurrency
-        settingsRepository.setBudget(Money.parseAmount(budgetText)?.let { Money.round(it, main) } ?: 0.0)
-        Category.entries.forEach { c ->
-            settingsRepository.setLimit(c, Money.parseAmount(limitTexts[c].orEmpty()))
-        }
+        val saved = savedSettings.first()
+        val budget = Money.parseAmount(budgetText)?.let { Money.round(it, saved.mainCurrency) } ?: 0.0
+        val limits = Category.entries
+            .mapNotNull { c -> Money.parseAmount(limitTexts[c].orEmpty())?.takeIf { it > 0 }?.let { c to it } }
+            .toMap()
+        settingsDao.save(saved.copy(monthlyBudget = budget, limits = limits))
     }
 
-    // saves what was typed, converts budget + limits to the new currency, then shows the converted values
+    private suspend fun setMainCurrency(newCurrency: Currency) {
+        val saved = savedSettings.first()
+        val old = saved.mainCurrency
+        if (old == newCurrency) return
+        fun convert(amount: Double) = Money.round(
+            Money.convert(amount, saved.rates.rateFor(old), saved.rates.rateFor(newCurrency)),
+            newCurrency
+        )
+        settingsDao.save(
+            saved.copy(
+                mainCurrency = newCurrency,
+                monthlyBudget = convert(saved.monthlyBudget),
+                limits = saved.limits.mapValues { convert(it.value) }
+            )
+        )
+    }
+
     fun changeMainCurrency(currency: Currency) {
         viewModelScope.launch {
             saveForm()
-            settingsRepository.setMainCurrency(currency)
+            setMainCurrency(currency)
             loadForm()
         }
     }
@@ -133,10 +145,9 @@ class BudgetsViewModel @Inject constructor(
         message = null
     }
 
-    // debug only: fills this month with some example expenses for the demo
     fun addDemoData() {
         viewModelScope.launch {
-            val rates = settingsRepository.settings.first().rates
+            val rates = savedSettings.first().rates
             val today = LocalDate.now()
             fun e(daysAgo: Long, amount: Double, currency: Currency, category: Category, note: String) =
                 Expense(
@@ -145,7 +156,6 @@ class BudgetsViewModel @Inject constructor(
                     rateToUsd = rates.rateFor(currency),
                     category = category,
                     note = note,
-                    // stay inside the current month
                     date = today.minusDays(daysAgo.coerceAtMost(today.dayOfMonth - 1L))
                 )
             expenseDao.insertAll(

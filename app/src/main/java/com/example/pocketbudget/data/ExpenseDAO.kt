@@ -9,12 +9,9 @@ import java.time.LocalDate
 
 @Dao
 interface ExpenseDAO {
-
-    // newest first
     @Query("SELECT * FROM expenses ORDER BY date DESC, createdAt DESC")
     fun getAll(): Flow<List<Expense>>
 
-    // both ends included
     @Query("SELECT * FROM expenses WHERE date BETWEEN :from AND :to ORDER BY date DESC, createdAt DESC")
     fun getBetween(from: LocalDate, to: LocalDate): Flow<List<Expense>>
 

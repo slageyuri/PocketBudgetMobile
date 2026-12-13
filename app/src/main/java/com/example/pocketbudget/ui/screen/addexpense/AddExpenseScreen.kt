@@ -81,7 +81,6 @@ fun AddExpenseScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val quickLogState = viewModel.quickLogUiState
 
-    // Gemini failed -> show the Snackbar once, the form stays untouched
     LaunchedEffect(quickLogState) {
         if (quickLogState is QuickLogUiState.Error) {
             snackbarHostState.showSnackbar(quickLogState.errorMessage)
@@ -134,7 +133,6 @@ fun AddExpenseScreen(
                 onSubmit = { viewModel.quickLog() }
             )
 
-            // amount
             Column {
                 OutlinedTextField(
                     value = viewModel.amountText,
@@ -151,7 +149,6 @@ fun AddExpenseScreen(
                 AiHint(AiField.AMOUNT in viewModel.aiFilled)
             }
 
-            // currency
             Column {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     Currency.entries.forEachIndexed { index, c ->
@@ -167,7 +164,6 @@ fun AddExpenseScreen(
                 AiHint(AiField.CURRENCY in viewModel.aiFilled)
             }
 
-            // category
             Column {
                 Text("Category", style = MaterialTheme.typography.titleMedium)
                 LazyVerticalGrid(
@@ -175,7 +171,6 @@ fun AddExpenseScreen(
                     userScrollEnabled = false,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    // fixed height: a lazy grid can't be inside a scrolling Column otherwise
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(184.dp)
@@ -192,14 +187,12 @@ fun AddExpenseScreen(
                 AiHint(AiField.CATEGORY in viewModel.aiFilled)
             }
 
-            // date
             Column {
                 Text("Date", style = MaterialTheme.typography.titleMedium)
                 DateChips(selected = viewModel.date, onSelect = { viewModel.onDateChange(it) })
                 AiHint(AiField.DATE in viewModel.aiFilled)
             }
 
-            // note
             Column {
                 OutlinedTextField(
                     value = viewModel.note,
@@ -226,7 +219,7 @@ fun QuickLogCard(
         shape = RoundedCornerShape(20.dp)
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("✨ Quick log", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text("Quick log", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = text,
@@ -240,7 +233,7 @@ fun QuickLogCard(
                 )
                 FilledTonalButton(onClick = onSubmit, enabled = !loading && text.isNotBlank()) {
                     if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    else Text("✨")
+                    else Text("Fill")
                 }
             }
             Text(
@@ -256,7 +249,7 @@ fun QuickLogCard(
 fun AiHint(visible: Boolean) {
     if (visible) {
         Text(
-            "✨ filled by AI, check me",
+            "Auto-filled, please check",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 4.dp, top = 4.dp)
@@ -311,7 +304,6 @@ fun DateChips(selected: LocalDate, onSelect: (LocalDate) -> Unit) {
     }
 
     if (showPicker) {
-        // the DatePicker works with UTC milliseconds; future days can't be picked
         val todayMillis = today.toEpochDay() * DAY_MILLIS
         val state = rememberDatePickerState(
             initialSelectedDateMillis = selected.toEpochDay() * DAY_MILLIS,
@@ -334,6 +326,5 @@ fun DateChips(selected: LocalDate, onSelect: (LocalDate) -> Unit) {
     }
 }
 
-// 2026-12-03 -> "Dec 3, 2026"
 fun formatDate(date: LocalDate): String =
     date.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US))

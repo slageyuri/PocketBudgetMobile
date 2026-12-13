@@ -5,12 +5,14 @@ import androidx.lifecycle.viewModelScope
 import com.example.pocketbudget.data.Category
 import com.example.pocketbudget.data.Currency
 import com.example.pocketbudget.data.ExpenseDAO
-import com.example.pocketbudget.data.SettingsRepository
+import com.example.pocketbudget.data.Settings
+import com.example.pocketbudget.data.SettingsDAO
 import com.example.pocketbudget.util.valueIn
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 import java.time.YearMonth
@@ -18,8 +20,8 @@ import javax.inject.Inject
 
 data class CategoryTotal(
     val category: Category,
-    val spent: Double,      // in the main currency
-    val limit: Double?      // null = no limit
+    val spent: Double,
+    val limit: Double?
 ) {
     val overLimit: Boolean get() = limit != null && spent > limit
 }
@@ -28,21 +30,20 @@ data class ReportUiState(
     val loading: Boolean = true,
     val mainCurrency: Currency = Currency.USD,
     val month: YearMonth = YearMonth.now(),
-    val totals: List<CategoryTotal> = emptyList(),  // all 8 categories in enum order (for the chart)
+    val totals: List<CategoryTotal> = emptyList(),
     val total: Double = 0.0
 )
 
 @HiltViewModel
 class ReportViewModel @Inject constructor(
     expenseDao: ExpenseDAO,
-    settingsRepository: SettingsRepository
+    settingsDao: SettingsDAO
 ) : ViewModel() {
-
     private val month = YearMonth.from(LocalDate.now())
 
     val uiState: StateFlow<ReportUiState> = combine(
         expenseDao.getBetween(month.atDay(1), month.atEndOfMonth()),
-        settingsRepository.settings
+        settingsDao.getSettings().map { it ?: Settings() }
     ) { expenses, settings ->
         val main = settings.mainCurrency
         val sums = expenses

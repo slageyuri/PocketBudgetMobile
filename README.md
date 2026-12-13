@@ -10,12 +10,12 @@ like *"lunch with Ana 3500 ft yesterday"* into a filled-in form.
 |---|---|
 | **Home** | Left this month, custom Canvas pace bar (pace marker = day of month / days in month), safe-to-spend per day, spent this week, status chip (On track / Ahead of pace / Over budget), over-limit warning, 4 most recent expenses |
 | **Add** | Amount (decimal keyboard), currency segmented buttons (remembers the last one), 8 categories in a grid, Today / Yesterday / date picker, note. Save is disabled until amount > 0 and a category is picked. Shows "≈ $X" when the currency differs from the main currency |
-| **✨ Quick log** | Gemini (Firebase AI Logic) parses free text into JSON (structured output); the result is validated and fills the form. Filled fields show "✨ filled by AI, check me". **The AI never saves** — the user taps Save |
+| **Quick log** | Gemini (Firebase AI Logic) parses free text into JSON (structured output); the result is validated and fills the form. Filled fields show "Auto-filled, please check". **The AI never saves** — the user taps Save |
 | **History** | Expenses grouped by day (sticky date headers with day totals), delete with confirmation dialog |
 | **Report** | Vico column chart of this month's spending per category + per-category limit bars (red when over) |
 | **Budgets** | Main currency, monthly budget, optional per-category limits, current rates + Refresh. Debug builds have a "add demo expenses" button |
 
-## Money rules (`util/Money.kt`, `util/BudgetMath.kt`)
+## Money rules (`util/Money.kt`, `HomeViewModel.kt`)
 - Rates are stored as *units per 1 USD*. Each expense stores the rate that was current when it was saved (`rateToUsd`).
 - Value of an expense in the main currency = `amount / rateToUsd × todayRate(main)`.
 - Budget and limits are stored in the main currency; changing the main currency converts them at the current rate.
@@ -23,7 +23,7 @@ like *"lunch with Ana 3500 ft yesterday"* into a filled-in form.
 - "Ahead of pace" = spent more than 110 % of the pace.
 
 ## Tech stack
-Compose + Material 3, Navigation 3, Hilt (KSP), Room, DataStore Preferences, Retrofit + kotlinx-serialization,
+Compose + Material 3, Navigation 3, Hilt (KSP), Room, Retrofit + kotlinx-serialization,
 Vico 3.3.1, Firebase AI Logic (`firebase-ai`, model `gemini-3.5-flash-lite`). minSdk 26 (for `java.time`).
 
 The code follows the structure of the course projects (WeatherApp, HttpDemo, TodoApp, GenAIDemo):
@@ -31,12 +31,12 @@ The code follows the structure of the course projects (WeatherApp, HttpDemo, Tod
 ```
 MainActivity.kt   @AndroidEntryPoint activity + NavGraph() (NavDisplay, bottom bar, + button)
 MainApplication.kt  @HiltAndroidApp
-data/      Expense (Room entity), ExpenseDAO, AppDatabase, Converters, Currency, Category,
-           Rates, RatesResponse (@Serializable API answer), SettingsRepository (DataStore),
+data/      Expense + Settings (Room entities), ExpenseDAO, SettingsDAO, AppDatabase, Converters,
+           Currency, Category, Rates, RatesResponse (@Serializable API answer),
            ParsedExpense + ParsedExpenseValidator (checks Gemini's answer)
 network/   FrankfurterAPI (Retrofit interface)
-di/        APIModule, DatabaseModule, DataStoreModule
-util/      Money, BudgetMath
+di/        APIModule, DatabaseModule
+util/      Money (currency conversion + formatting, used by every screen)
 ui/navigation/MainNav.kt   @Serializable routes (HomeScreenRoute, ...)
 ui/screen/<screen>/        <Screen>Screen.kt (own Scaffold + TopAppBar) + <Screen>ViewModel.kt (@HiltViewModel)
            home (+ PaceBar), history, report (+ CategoryChart), budgets, addexpense
@@ -47,10 +47,10 @@ ui/theme/  Color, Theme, Type
 Gemini works like in GenAIDemo: `AddExpenseViewModel` creates the `generativeModel` (Firebase AI Logic) itself.
 Network calls work like in WeatherApp / HttpDemo: the ViewModel calls the Retrofit API directly and exposes a sealed
 `UiState` (`RatesUiState` in Budgets, `QuickLogUiState` for Gemini) through `mutableStateOf`.
-Room/DataStore data is exposed as `StateFlow` and read with `collectAsState()` (as in the Shopping List homework).
+Room data (expenses and the one-row `settings` table) is exposed as `StateFlow` and read with `collectAsState()` (as in the Shopping List homework).
 
 ## Screenshots
-| Home | Add + ✨ Quick log | History |
+| Home | Add + Quick log | History |
 |---|---|---|
 | <img src="docs/screenshots/home.png" width="250"> | <img src="docs/screenshots/quicklog.png" width="250"> | <img src="docs/screenshots/history.png" width="250"> |
 
@@ -67,19 +67,10 @@ works on any emulator or device.
 - The app installs the debug App Check provider (as in the course GenAIDemo). App Check enforcement is
   **turned off** for Firebase AI Logic while the project is being graded, so a new device does not need its debug
   token registered. (The provider still prints a `Firebase App Check debug token` line to Logcat; it can be ignored.)
-- If the ✨ quick log shows "Couldn't read that, please fill it in by hand" for a normal sentence, check your network
+- If the quick log shows "Couldn't read that, please fill it in by hand" for a normal sentence, check your network
   connection. The rest of the app (and manual entry) works offline.
 
-## Tests
-```
-./gradlew testDebugUnitTest
-```
-- `MoneyTest` — conversions, saved-rate vs today's rate, HUF/USD rounding, formatting, budget math at month start,
-  middle and end, over budget, ahead of pace, week crossing a month boundary.
-- `ExpenseParserValidationTest` — Gemini output validation: valid JSON, missing/zero amount, bad category → Other,
-  bad/future date → today, unknown currency → fallback, markdown-fenced JSON, junk → null.
-
-### Manual demo script
+## Demo script
 1. Budgets → main currency USD, budget 600 → Save. Add 3500 HUF *Eating out* yesterday and €12 *Groceries* today;
    check Home left / pace / safe-per-day against the hand calculation.
 2. Restart the app — data is still there. Delete one expense in History — Home updates.

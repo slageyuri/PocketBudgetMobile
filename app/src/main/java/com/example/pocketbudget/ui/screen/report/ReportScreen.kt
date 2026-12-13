@@ -84,7 +84,6 @@ fun ReportScreen(
                 }
             }
 
-            // categories with spending or a limit, biggest first
             val rows = state.totals
                 .filter { it.spent > 0 || it.limit != null }
                 .sortedByDescending { it.spent }
@@ -102,7 +101,6 @@ fun ReportScreen(
                     rows.forEach { CategoryLimitRow(it, state.mainCurrency) }
                 }
             }
-            // room for the + button
             Spacer(Modifier.height(64.dp))
         }
     }

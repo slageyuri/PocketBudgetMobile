@@ -49,8 +49,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Firebase + App Check for Gemini (as in the GenAIDemo).
-        // The debug provider prints a token to Logcat that has to be registered in the Firebase console.
         Firebase.initialize(context = this)
         Firebase.appCheck.installAppCheckProviderFactory(
             DebugAppCheckProviderFactory.getInstance()
@@ -69,12 +67,9 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun NavGraph(modifier: Modifier = Modifier) {
-    // the navigation starts with the home screen, and Home always stays at the bottom of the back stack,
-    // so Back from any tab goes to Home
     val backStack = rememberNavBackStack(HomeScreenRoute)
     val currentRoute = backStack.lastOrNull()
 
-    // the Add screen is full screen: no bottom bar, no + button
     val showBars = currentRoute != AddExpenseScreenRoute
 
     fun openTab(route: NavKey) {
@@ -97,10 +92,8 @@ fun NavGraph(modifier: Modifier = Modifier) {
             }
         }
     ) { innerPadding ->
-        // every screen has its own Scaffold + TopAppBar, so here only the bottom bar's space is used up
         val bottomPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding())
 
-        // NavDisplay shows the screen that is on the top of the back stack
         NavDisplay(
             modifier = Modifier
                 .padding(bottomPadding)

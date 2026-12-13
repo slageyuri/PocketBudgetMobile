@@ -139,7 +139,6 @@ fun BudgetsScreen(
             if (BuildConfig.DEBUG) {
                 TextButton(onClick = { viewModel.addDemoData() }) { Text("Debug: add demo expenses") }
             }
-            // room for the + button
             Spacer(Modifier.height(64.dp))
         }
     }
@@ -155,7 +154,6 @@ fun LimitRow(
     Row(verticalAlignment = Alignment.CenterVertically) {
         CategoryBadge(category)
         Spacer(Modifier.width(12.dp))
-        // weight(1f) = take all the free space, so the text field is pushed to the right
         Text(category.label, Modifier.weight(1f))
         OutlinedTextField(
             value = text,

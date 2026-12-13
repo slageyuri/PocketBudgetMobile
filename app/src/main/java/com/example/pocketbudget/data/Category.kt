@@ -2,8 +2,6 @@ package com.example.pocketbudget.data
 
 import androidx.compose.ui.graphics.Color
 
-// fixed list of categories (same idea as ItemCategory in the Shopping List homework)
-// the enum name is also the id that Gemini has to answer with
 enum class Category(val label: String, val emoji: String, val color: Color) {
     GROCERIES("Groceries", "🛒", Color(0xFF2E7D32)),
     EATING_OUT("Eating out", "🍽️", Color(0xFFE65100)),

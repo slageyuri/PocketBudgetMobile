@@ -5,23 +5,24 @@ import androidx.lifecycle.viewModelScope
 import com.example.pocketbudget.data.Currency
 import com.example.pocketbudget.data.Expense
 import com.example.pocketbudget.data.ExpenseDAO
-import com.example.pocketbudget.data.SettingsRepository
+import com.example.pocketbudget.data.Settings
+import com.example.pocketbudget.data.SettingsDAO
 import com.example.pocketbudget.ui.screen.home.RecentExpense
 import com.example.pocketbudget.util.valueIn
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
 
-// one day in the list: header (date + total) and its expenses
 data class DayGroup(
     val date: LocalDate,
-    val total: Double,          // in the main currency
-    val currency: Currency,     // the main currency
+    val total: Double,
+    val currency: Currency,
     val items: List<RecentExpense>
 )
 
@@ -34,13 +35,11 @@ data class HistoryUiState(
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
     val expenseDao: ExpenseDAO,
-    settingsRepository: SettingsRepository
+    settingsDao: SettingsDAO
 ) : ViewModel() {
-
     val uiState: StateFlow<HistoryUiState> =
-        combine(expenseDao.getAll(), settingsRepository.settings) { expenses, settings ->
+        combine(expenseDao.getAll(), settingsDao.getSettings().map { it ?: Settings() }) { expenses, settings ->
             val main = settings.mainCurrency
-            // the DAO already returns them newest first, groupBy keeps that order
             val days = expenses
                 .groupBy { it.date }
                 .map { (date, list) ->

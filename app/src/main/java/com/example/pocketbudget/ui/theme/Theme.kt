@@ -42,7 +42,6 @@ private val LightColorScheme = lightColorScheme(
 @Composable
 fun PocketBudgetTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+, but it is off so the app keeps the prototype's green
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {

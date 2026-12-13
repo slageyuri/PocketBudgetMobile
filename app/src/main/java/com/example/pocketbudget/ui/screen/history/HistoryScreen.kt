@@ -70,10 +70,9 @@ fun HistoryScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 88.dp)  // room for the + button
+                    contentPadding = PaddingValues(bottom = 88.dp)
                 ) {
                     state.days.forEach { day ->
-                        // the date header stays on top while its expenses scroll
                         stickyHeader(key = "header-${day.date}") {
                             DayHeader(day)
                         }

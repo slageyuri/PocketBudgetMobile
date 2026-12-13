@@ -12,7 +12,7 @@ import com.example.pocketbudget.data.ExpenseDAO
 import com.example.pocketbudget.data.ParsedExpense
 import com.example.pocketbudget.data.ParsedExpenseValidator
 import com.example.pocketbudget.data.Settings
-import com.example.pocketbudget.data.SettingsRepository
+import com.example.pocketbudget.data.SettingsDAO
 import com.example.pocketbudget.util.Money
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
@@ -20,16 +20,17 @@ import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.generationConfig
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import java.time.LocalDate
 import javax.inject.Inject
 
-// state of the Gemini quick log
 sealed interface QuickLogUiState {
     object Init : QuickLogUiState
     object Loading : QuickLogUiState
@@ -37,35 +38,30 @@ sealed interface QuickLogUiState {
     data class Error(val errorMessage: String) : QuickLogUiState
 }
 
-// form fields that Gemini can fill; they show a "check me" hint until the user edits them
 enum class AiField { AMOUNT, CURRENCY, CATEGORY, DATE, NOTE }
 
 @HiltViewModel
 class AddExpenseViewModel @Inject constructor(
     val expenseDao: ExpenseDAO,
-    val settingsRepository: SettingsRepository
+    val settingsDao: SettingsDAO
 ) : ViewModel() {
-
-    // Gemini through Firebase AI Logic (as in the GenAIDemo).
-    // "by lazy": it is only created on the first quick log, so a missing Firebase setup
-    // only makes the quick log fail (caught in quickLog), not the whole screen.
     private val generativeModel by lazy {
         Firebase.ai(backend = GenerativeBackend.googleAI())
             .generativeModel(
                 modelName = "gemini-3.5-flash-lite",
                 generationConfig = generationConfig {
-                    // Gemini must answer with exactly this JSON shape
                     responseMimeType = "application/json"
                     responseSchema = expenseSchema
                     temperature = 0f
-                    // the answer is a tiny JSON object; this stops runaway answers
                     maxOutputTokens = 256
                 }
             )
     }
 
+    private val savedSettings: Flow<Settings> = settingsDao.getSettings().map { it ?: Settings() }
+
     val settings: StateFlow<Settings?> =
-        settingsRepository.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        savedSettings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     var quickLogUiState: QuickLogUiState by mutableStateOf(QuickLogUiState.Init)
 
@@ -88,9 +84,8 @@ class AddExpenseViewModel @Inject constructor(
     private var currencyTouched = false
 
     init {
-        // the form starts with the last used currency
         viewModelScope.launch {
-            val last = settingsRepository.settings.first().lastCurrency
+            val last = savedSettings.first().lastCurrency
             if (!currencyTouched) currency = last
         }
     }
@@ -102,7 +97,6 @@ class AddExpenseViewModel @Inject constructor(
                 quickLogUiState != QuickLogUiState.Loading
 
     fun onAmountChange(text: String) {
-        // digits and one decimal separator only
         if (text.all { it.isDigit() || it == '.' || it == ',' } && text.count { it == '.' || it == ',' } <= 1) {
             amountText = text
             aiFilled = aiFilled - AiField.AMOUNT
@@ -134,7 +128,6 @@ class AddExpenseViewModel @Inject constructor(
         quickText = value
     }
 
-    // "≈ $10.65" when the expense currency differs from the main currency
     fun approxInMain(settings: Settings?): String? {
         val value = amount ?: return null
         if (settings == null || value <= 0 || currency == settings.mainCurrency) return null
@@ -146,7 +139,6 @@ class AddExpenseViewModel @Inject constructor(
         return "≈ " + Money.format(converted, settings.mainCurrency)
     }
 
-    // asks Gemini to fill the form. It never saves: the user checks it and taps Save.
     fun quickLog() {
         val text = quickText.trim()
         if (text.isEmpty() || quickLogUiState == QuickLogUiState.Loading) return
@@ -155,11 +147,9 @@ class AddExpenseViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val today = LocalDate.now()
-                // never wait forever: after 30 s it fails like any other error
                 val result = withTimeout(30_000) {
                     generativeModel.generateContent(buildPrompt(text, today))
                 }
-                // never trust the model: the validator checks every field
                 val parsed = ParsedExpenseValidator.validate(result.text ?: "", today, currency)
                 if (parsed == null) {
                     quickLogUiState = QuickLogUiState.Error("Couldn't read that, please fill it in by hand")
@@ -168,14 +158,12 @@ class AddExpenseViewModel @Inject constructor(
                     quickLogUiState = QuickLogUiState.Success
                 }
             } catch (e: Exception) {
-                // no network, Firebase not configured, quota, ...
                 e.printStackTrace()
                 quickLogUiState = QuickLogUiState.Error("Couldn't read that, please fill it in by hand")
             }
         }
     }
 
-    // called after the error Snackbar was shown
     fun resetQuickLogState() {
         quickLogUiState = QuickLogUiState.Init
     }
@@ -197,7 +185,6 @@ class AddExpenseViewModel @Inject constructor(
         aiFilled = filled
     }
 
-    // 3500.0 -> "3500", 8.5 -> "8.5"
     private fun formatForInput(value: Double): String =
         if (value % 1.0 == 0.0) value.toLong().toString()
         else value.toBigDecimal().stripTrailingZeros().toPlainString()
@@ -209,8 +196,7 @@ class AddExpenseViewModel @Inject constructor(
         saving = true
 
         viewModelScope.launch {
-            // today's rate is stored with the expense, so old expenses keep their value
-            val rates = settingsRepository.settings.first().rates
+            val rates = savedSettings.first().rates
             expenseDao.insert(
                 Expense(
                     amount = Money.round(value, currency),
@@ -221,13 +207,12 @@ class AddExpenseViewModel @Inject constructor(
                     date = date
                 )
             )
-            settingsRepository.setLastCurrency(currency)
+            settingsDao.save(savedSettings.first().copy(lastCurrency = currency))
             onSaved()
         }
     }
 }
 
-// the JSON shape Gemini has to answer with
 private val expenseSchema: Schema = Schema.obj(
     mapOf(
         "amount" to Schema.double("The amount of money spent, a positive number"),

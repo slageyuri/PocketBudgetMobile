@@ -36,8 +36,6 @@ import com.example.pocketbudget.data.Currency
 import com.example.pocketbudget.ui.components.ExpenseRow
 import com.example.pocketbudget.ui.theme.Amber
 import com.example.pocketbudget.util.Money
-import com.example.pocketbudget.util.MonthSummary
-import com.example.pocketbudget.util.PaceStatus
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -97,7 +95,6 @@ fun HomeScreen(
 
             RecentCard(state, onSeeAll)
 
-            // room for the + button
             Spacer(Modifier.height(64.dp))
         }
     }
@@ -238,7 +235,6 @@ fun InfoCard(
     }
 }
 
-// today -> "Today", yesterday -> "Yesterday", otherwise "Thu, Dec 10"
 fun relativeDay(date: LocalDate): String {
     val today = LocalDate.now()
     return when (date) {
