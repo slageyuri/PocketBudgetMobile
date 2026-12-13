@@ -1,6 +1,7 @@
 package com.example.pocketbudget.ui.screen.history
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -40,6 +41,7 @@ import com.example.pocketbudget.util.Money
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
+    onEdit: (Long) -> Unit,
     viewModel: HistoryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -83,6 +85,7 @@ fun HistoryScreen(
                                 mainCurrency = state.mainCurrency,
                                 valueInMain = item.valueInMain,
                                 modifier = Modifier
+                                    .clickable { onEdit(item.expense.id) }
                                     .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                                     .padding(start = 16.dp, end = 4.dp),
                                 trailing = {

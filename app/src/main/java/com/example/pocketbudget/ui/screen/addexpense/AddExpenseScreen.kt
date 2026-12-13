@@ -75,11 +75,16 @@ private const val DAY_MILLIS = 86_400_000L
 @Composable
 fun AddExpenseScreen(
     onBack: () -> Unit,
+    expenseId: Long? = null,    // null = add a new expense, otherwise edit this one
     viewModel: AddExpenseViewModel = hiltViewModel()
 ) {
     val settings by viewModel.settings.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val quickLogState = viewModel.quickLogUiState
+
+    LaunchedEffect(expenseId) {
+        if (expenseId != null) viewModel.load(expenseId)
+    }
 
     // Gemini failed -> show the Snackbar once, the form stays untouched
     LaunchedEffect(quickLogState) {
@@ -92,7 +97,7 @@ fun AddExpenseScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Add expense") },
+                title = { Text(if (viewModel.isEditing) "Edit expense" else "Add expense") },
                 navigationIcon = {
                     IconButton(onClick = { onBack() }) {
                         Icon(Icons.Default.Close, contentDescription = "Close")
@@ -127,12 +132,15 @@ fun AddExpenseScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            QuickLogCard(
-                text = viewModel.quickText,
-                loading = quickLogState is QuickLogUiState.Loading,
-                onTextChange = { viewModel.onQuickTextChange(it) },
-                onSubmit = { viewModel.quickLog() }
-            )
+            // quick log is only for new expenses
+            if (expenseId == null) {
+                QuickLogCard(
+                    text = viewModel.quickText,
+                    loading = quickLogState is QuickLogUiState.Loading,
+                    onTextChange = { viewModel.onQuickTextChange(it) },
+                    onSubmit = { viewModel.quickLog() }
+                )
+            }
 
             // amount
             Column {

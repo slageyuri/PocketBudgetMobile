@@ -29,6 +29,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.example.pocketbudget.ui.navigation.AddExpenseScreenRoute
 import com.example.pocketbudget.ui.navigation.BudgetsScreenRoute
+import com.example.pocketbudget.ui.navigation.EditExpenseScreenRoute
 import com.example.pocketbudget.ui.navigation.HistoryScreenRoute
 import com.example.pocketbudget.ui.navigation.HomeScreenRoute
 import com.example.pocketbudget.ui.navigation.ReportScreenRoute
@@ -74,8 +75,8 @@ fun NavGraph(modifier: Modifier = Modifier) {
     val backStack = rememberNavBackStack(HomeScreenRoute)
     val currentRoute = backStack.lastOrNull()
 
-    // the Add screen is full screen: no bottom bar, no + button
-    val showBars = currentRoute != AddExpenseScreenRoute
+    // the Add and Edit screens are full screen: no bottom bar, no + button
+    val showBars = currentRoute != AddExpenseScreenRoute && currentRoute !is EditExpenseScreenRoute
 
     fun openTab(route: NavKey) {
         while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
@@ -119,7 +120,7 @@ fun NavGraph(modifier: Modifier = Modifier) {
                     )
                 }
                 entry<HistoryScreenRoute> {
-                    HistoryScreen()
+                    HistoryScreen(onEdit = { id -> backStack.add(EditExpenseScreenRoute(id)) })
                 }
                 entry<ReportScreenRoute> {
                     ReportScreen()
@@ -130,6 +131,12 @@ fun NavGraph(modifier: Modifier = Modifier) {
                 entry<AddExpenseScreenRoute> {
                     AddExpenseScreen(
                         onBack = { backStack.removeLastOrNull() }
+                    )
+                }
+                entry<EditExpenseScreenRoute> { route ->
+                    AddExpenseScreen(
+                        onBack = { backStack.removeLastOrNull() },
+                        expenseId = route.expenseId
                     )
                 }
             }
