@@ -49,18 +49,26 @@ Network calls work like in WeatherApp / HttpDemo: the ViewModel calls the Retrof
 `UiState` (`RatesUiState` in Budgets, `QuickLogUiState` for Gemini) through `mutableStateOf`.
 Room/DataStore data is exposed as `StateFlow` and read with `collectAsState()` (as in the Shopping List homework).
 
-## Setup
-1. Open the project in Android Studio and run the `app` configuration.
-   `app/google-services.json` (Firebase project config) is included, so Gemini works with no extra setup,
-   except App Check (step 2).
-2. Gemini quick log uses Firebase AI Logic with App Check (as in the course GenAIDemo).
-   On a new device or emulator, the debug App Check provider prints a line like
-   `Firebase App Check debug token: xxxxxxxx-...` to Logcat on the first start.
-   Add that token in the Firebase console: **App Check → Apps → ⋮ → Manage debug tokens**.
-   Until then the ✨ quick log shows "Couldn't read that, please fill it in by hand".
-   The rest of the app works without it.
+## Screenshots
+| Home | Add + ✨ Quick log | History |
+|---|---|---|
+| <img src="docs/screenshots/home.png" width="250"> | <img src="docs/screenshots/quicklog.png" width="250"> | <img src="docs/screenshots/history.png" width="250"> |
 
-No API key is stored in the code: Firebase AI Logic uses the Firebase project config.
+| Report | Budgets |
+|---|---|
+| <img src="docs/screenshots/report.png" width="250"> | <img src="docs/screenshots/budgets.png" width="250"> |
+
+## Setup
+Open the project in Android Studio and run the `app` configuration. Nothing else is needed: the Gemini quick log
+works on any emulator or device.
+
+- `app/google-services.json` (Firebase project config) is included, and no API key is stored in the code.
+  Firebase AI Logic uses the Firebase project config.
+- The app installs the debug App Check provider (as in the course GenAIDemo). App Check enforcement is
+  **turned off** for Firebase AI Logic while the project is being graded, so a new device does not need its debug
+  token registered. (The provider still prints a `Firebase App Check debug token` line to Logcat; it can be ignored.)
+- If the ✨ quick log shows "Couldn't read that, please fill it in by hand" for a normal sentence, check your network
+  connection. The rest of the app (and manual entry) works offline.
 
 ## Tests
 ```
