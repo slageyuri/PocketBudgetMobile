@@ -45,6 +45,7 @@ class AddExpenseViewModel @Inject constructor(
     val expenseDao: ExpenseDAO,
     val settingsDao: SettingsDAO
 ) : ViewModel() {
+    // by lazy: the model is only created the first time the quick log is used, not when the screen opens
     private val generativeModel by lazy {
         Firebase.ai(backend = GenerativeBackend.googleAI())
             .generativeModel(
